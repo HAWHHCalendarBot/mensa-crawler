@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
-use chrono::NaiveDate;
 use lazy_regex::regex;
 use scraper::{ElementRef, Html, Selector};
+use time::Date;
 
 use crate::meal::{Contents, Meal, Meta, Prices};
 
@@ -20,6 +20,8 @@ pub fn parse(html: &str) -> HashMap<Meta, Vec<Meal>> {
         LazyLock::new(|| Selector::parse("h5").unwrap());
     static MEAL_SELECTOR: LazyLock<Selector> =
         LazyLock::new(|| Selector::parse(".singlemeal").unwrap());
+    let date_format = time::macros::format_description!("[year]-[month]-[day]");
+
     let mut result: HashMap<Meta, Vec<Meal>> = HashMap::new();
 
     let html = Html::parse_document(html);
@@ -37,9 +39,8 @@ pub fn parse(html: &str) -> HashMap<Meta, Vec<Meal>> {
             let date = date_html
                 .value()
                 .attr("data-timestamp")
-                .expect("selected by attribute")
-                .parse::<NaiveDate>()
-                .expect("date not formatted like a NaiveDate");
+                .expect("selected by attribute");
+            let date = Date::parse(date, &date_format).expect("date not formatted like a Date");
 
             let meta = Meta {
                 canteen: canteen.clone(),
@@ -68,7 +69,7 @@ pub fn parse(html: &str) -> HashMap<Meta, Vec<Meal>> {
     result
 }
 
-fn meal(html: &ElementRef, category: String, date: NaiveDate) -> Option<Meal> {
+fn meal(html: &ElementRef, category: String, date: Date) -> Option<Meal> {
     static SELECTOR: LazyLock<Selector> =
         LazyLock::new(|| Selector::parse(".singlemeal__headline").unwrap());
     let name = html
@@ -200,7 +201,7 @@ fn dailytip_works() {
     let result = meal(
         &html.root_element(),
         "ABCD".to_owned(),
-        NaiveDate::from_ymd_opt(2021, 10, 8).unwrap(),
+        Date::from_calendar_date(2021, time::Month::October, 8).unwrap(),
     )
     .unwrap();
     dbg!(&result);

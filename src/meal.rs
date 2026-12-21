@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use chrono::NaiveDate;
+use time::Date;
 
 #[derive(Debug, Hash, PartialEq, Eq)]
 pub struct Meta {
     pub canteen: String,
-    pub date: NaiveDate,
+    pub date: Date,
 }
 
 #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -14,7 +14,7 @@ pub struct Meta {
 pub struct Meal {
     pub name: String,
     pub category: String,
-    pub date: NaiveDate,
+    pub date: Date,
     pub additives: BTreeMap<String, String>,
 
     #[serde(flatten)]
@@ -104,8 +104,11 @@ impl std::fmt::Debug for Contents {
 impl Meta {
     pub fn get_path(&self) -> PathBuf {
         let canteen = self.canteen.replace('-', " ").replace("&amp;", "&");
-        let date = self.date.format("%Y/%m/%d.json").to_string();
-        Path::new("meals").join(canteen).join(date)
+        Path::new("meals")
+            .join(canteen)
+            .join(self.date.year().to_string())
+            .join(format!("{:>02}", u8::from(self.date.month())))
+            .join(format!("{:>02}.json", self.date.day()))
     }
 }
 
@@ -113,7 +116,7 @@ impl Meta {
 fn meta_path_works() {
     let meta = Meta {
         canteen: "Cafe-Shop ABC".to_owned(),
-        date: NaiveDate::from_ymd_opt(2021, 8, 1).unwrap(),
+        date: Date::from_calendar_date(2021, time::Month::August, 1).unwrap(),
     };
     let path = meta.get_path();
     let path = path.to_str().unwrap();
